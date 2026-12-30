@@ -1,0 +1,6 @@
+{
+  "name": "NME Shop",
+  "description": "Offline-first shop management, invoicing, smart inventory scanning, pricing engine, and P&L reporting for North Main Equipment.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

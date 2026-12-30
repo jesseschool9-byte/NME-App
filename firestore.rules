@@ -1,0 +1,475 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidSyncWorkspace(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 120 &&
+             data.businessPhone is string && data.businessPhone.size() <= 60 &&
+             data.businessEmail is string && data.businessEmail.size() <= 120 &&
+             data.businessAddress is string && data.businessAddress.size() <= 240 &&
+             data.defaultSalesTaxBps is int && data.defaultSalesTaxBps >= 0 && data.defaultSalesTaxBps <= 5000 &&
+             data.defaultAgTaxBps is int && data.defaultAgTaxBps >= 0 && data.defaultAgTaxBps <= 5000 &&
+             data.pricingMode in ['TARGET_MARGIN', 'TIERED_MARKUP'] &&
+             data.roundingStrategy in ['EXACT_CENTS', 'NEAREST_NICKEL', 'ENDING_99'] &&
+             data.deviceLabel is string && data.deviceLabel.size() >= 1 && data.deviceLabel.size() <= 80 &&
+             data.inventoryCount is int && data.inventoryCount >= 0 &&
+             data.customerCount is int && data.customerCount >= 0 &&
+             data.invoiceCount is int && data.invoiceCount >= 0 &&
+             data.paymentCount is int && data.paymentCount >= 0 &&
+             data.expenseCount is int && data.expenseCount >= 0 &&
+             data.lastSyncedAtMillis is int && data.lastSyncedAtMillis >= 0;
+    }
+
+    function isValidInventoryItem(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.localId is int && data.localId >= 1 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+             data.barcode is string && data.barcode.size() <= 120 &&
+             data.partNumber is string && data.partNumber.size() <= 120 &&
+             data.binLocation is string && data.binLocation.size() <= 80 &&
+             data.vendor is string && data.vendor.size() <= 120 &&
+             data.category is string && data.category.size() <= 80 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.quantityOnHand is int && data.quantityOnHand >= 0 &&
+             data.minStockAlert is int && data.minStockAlert >= 0 &&
+             data.purchaseCostCents is int && data.purchaseCostCents >= 0 &&
+             (!('targetMarginOverrideBps' in data) || (data.targetMarginOverrideBps is int && data.targetMarginOverrideBps >= 0 && data.targetMarginOverrideBps <= 9999)) &&
+             data.actualSellingPriceCents is int && data.actualSellingPriceCents >= 0 &&
+             data.priceOverridden is bool &&
+             data.lastCostUpdateMillis is int && data.lastCostUpdateMillis >= 0 &&
+             data.demoRecord is bool;
+    }
+
+    function isValidCustomerAccount(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.localId is int && data.localId >= 1 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+             data.phone is string && data.phone.size() <= 60 &&
+             data.address is string && data.address.size() <= 240 &&
+             data.taxProfile in ['STANDARD', 'AGRICULTURAL', 'TAX_EXEMPT', 'CUSTOM'] &&
+             (!('customTaxRateBps' in data) || (data.customTaxRateBps is int && data.customTaxRateBps >= 0 && data.customTaxRateBps <= 5000)) &&
+             data.exemptionCertRef is string && data.exemptionCertRef.size() <= 120 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.createdAtMillis is int && data.createdAtMillis >= 0 &&
+             data.demoRecord is bool;
+    }
+
+    function isValidJobInvoice(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.localId is int && data.localId >= 1 &&
+             data.jobNumber is string && data.jobNumber.size() >= 1 && data.jobNumber.size() <= 60 &&
+             data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 60 &&
+             (!('customerAccountId' in data) || (data.customerAccountId is int && data.customerAccountId >= 1)) &&
+             data.customerName is string && data.customerName.size() <= 200 &&
+             data.customerPhone is string && data.customerPhone.size() <= 60 &&
+             data.customerAddress is string && data.customerAddress.size() <= 240 &&
+             data.equipmentMakeModel is string && data.equipmentMakeModel.size() <= 200 &&
+             data.serialNumber is string && data.serialNumber.size() <= 120 &&
+             data.requestedWork is string && data.requestedWork.size() <= 1000 &&
+             (!('equipmentItemsJson' in data) || (data.equipmentItemsJson is string && data.equipmentItemsJson.size() <= 8000)) &&
+             data.repairDescription is string && data.repairDescription.size() <= 2000 &&
+             data.internalNotes is string && data.internalNotes.size() <= 2000 &&
+             data.jobStatus in ['OPEN', 'COMPLETED'] &&
+             data.invoiceState in ['DRAFT', 'FINALIZED', 'VOIDED'] &&
+             data.paymentStatus in ['UNPAID', 'PARTIAL', 'PAID'] &&
+             data.taxProfileType in ['STANDARD', 'AGRICULTURAL', 'TAX_EXEMPT', 'CUSTOM'] &&
+             data.taxProfileLabel is string && data.taxProfileLabel.size() >= 1 && data.taxProfileLabel.size() <= 80 &&
+             data.taxExemptionCertRef is string && data.taxExemptionCertRef.size() <= 120 &&
+             data.taxRateBps is int && data.taxRateBps >= 0 && data.taxRateBps <= 5000 &&
+             data.subtotalCents is int &&
+             data.taxCents is int &&
+             data.totalCents is int &&
+             data.totalCostCents is int &&
+             data.amountPaidCents is int &&
+             (!('finalizeTransactionId' in data) || (data.finalizeTransactionId is string && data.finalizeTransactionId.size() <= 120)) &&
+             data.createdAtMillis is int && data.createdAtMillis >= 0 &&
+             (!('finalizedAtMillis' in data) || (data.finalizedAtMillis is int && data.finalizedAtMillis >= 0)) &&
+             data.demoRecord is bool;
+    }
+
+    function isValidInvoiceLine(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.localId is int && data.localId >= 1 &&
+             data.invoiceId is int && data.invoiceId >= 1 &&
+             data.lineType in ['PART_STOCK', 'PART_DIRECT_JOB', 'LABOR', 'SHOP_SUPPLIES', 'FEE', 'ADJUSTMENT_RETURN'] &&
+             (!('inventoryItemId' in data) || (data.inventoryItemId is int && data.inventoryItemId >= 1)) &&
+             (!('supplierReceiptId' in data) || (data.supplierReceiptId is int && data.supplierReceiptId >= 1)) &&
+             data.description is string && data.description.size() <= 300 &&
+             data.partNumber is string && data.partNumber.size() <= 120 &&
+             data.quantity is int &&
+             data.unitPriceCents is int &&
+             data.unitCostSnapshotCents is int &&
+             data.taxable is bool &&
+             data.backorder is bool &&
+             data.stockDeducted is bool;
+    }
+
+    function isValidPayment(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.localId is int && data.localId >= 1 &&
+             data.invoiceId is int && data.invoiceId >= 1 &&
+             data.transactionId is string && data.transactionId.size() >= 1 && data.transactionId.size() <= 120 &&
+             data.amountCents is int &&
+             data.method in ['CASH', 'CARD', 'CHECK', 'OTHER'] &&
+             data.refund is bool &&
+             data.voided is bool &&
+             data.referenceNote is string && data.referenceNote.size() <= 240 &&
+             data.paymentDateMillis is int && data.paymentDateMillis >= 0 &&
+             data.demoRecord is bool;
+    }
+
+    function isValidExpense(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.localId is int && data.localId >= 1 &&
+             data.expenseDateMillis is int && data.expenseDateMillis >= 0 &&
+             data.category in ['WAGES', 'RENT', 'UTILITIES', 'INSURANCE', 'SHOP_SUPPLIES', 'OTHER'] &&
+             data.amountCents is int && data.amountCents >= 0 &&
+             data.note is string && data.note.size() <= 300 &&
+             data.demoRecord is bool;
+    }
+
+    function isValidBookkeeperReport(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.periodLabel is string && data.periodLabel.size() >= 1 && data.periodLabel.size() <= 60 &&
+             data.dateRangeLabel is string && data.dateRangeLabel.size() >= 1 && data.dateRangeLabel.size() <= 120 &&
+             data.startMillis is int && data.startMillis >= 0 &&
+             data.endExclusiveMillis is int && data.endExclusiveMillis > data.startMillis &&
+             data.finalizedInvoiceCount is int && data.finalizedInvoiceCount >= 0 &&
+             data.partsRevenueCents is int &&
+             data.laborRevenueCents is int &&
+             data.otherRevenueCents is int &&
+             data.totalSalesRevenueCents is int &&
+             data.cogsCents is int &&
+             data.grossProfitCents is int &&
+             data.operatingExpensesCents is int && data.operatingExpensesCents >= 0 &&
+             data.netProfitLossCents is int &&
+             data.salesTaxDueCents is int &&
+             data.cashToPullCents is int &&
+             data.checksToDepositCents is int &&
+             data.cardAndOtherCents is int &&
+             data.totalCollectedCents is int &&
+             data.unpaidReceivablesCents is int && data.unpaidReceivablesCents >= 0;
+    }
+
+    // --- User-Scoped Multi-Tenant Subcollections ---
+
+    match /users/{userId} {
+      // 1. Sync Workspace Metadata
+      match /sync_meta/{docId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(docId);
+
+        allow create: if isOwner(userId) && isValidId(docId) &&
+                         isValidSyncWorkspace(incoming()) &&
+                         incoming().keys().hasAll([
+                           'userId', 'businessName', 'businessPhone', 'businessEmail', 'businessAddress',
+                           'defaultSalesTaxBps', 'defaultAgTaxBps', 'pricingMode', 'roundingStrategy',
+                           'deviceLabel', 'inventoryCount', 'customerCount', 'invoiceCount',
+                           'paymentCount', 'expenseCount', 'lastSyncedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'businessName', 'businessPhone', 'businessEmail', 'businessAddress',
+                           'defaultSalesTaxBps', 'defaultAgTaxBps', 'pricingMode', 'roundingStrategy',
+                           'deviceLabel', 'inventoryCount', 'customerCount', 'invoiceCount',
+                           'paymentCount', 'expenseCount', 'lastSyncedAtMillis', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) && isValidId(docId) &&
+                         isValidSyncWorkspace(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'businessName', 'businessPhone', 'businessEmail', 'businessAddress',
+                           'defaultSalesTaxBps', 'defaultAgTaxBps', 'pricingMode', 'roundingStrategy',
+                           'deviceLabel', 'inventoryCount', 'customerCount', 'invoiceCount',
+                           'paymentCount', 'expenseCount', 'lastSyncedAtMillis', 'updatedAt'
+                         ]);
+      }
+
+      // 2. Inventory Catalog
+      match /inventory/{itemId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(itemId);
+
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+                         isValidInventoryItem(incoming()) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'name', 'barcode', 'partNumber', 'binLocation',
+                           'vendor', 'category', 'notes', 'quantityOnHand', 'minStockAlert',
+                           'purchaseCostCents', 'actualSellingPriceCents', 'priceOverridden',
+                           'lastCostUpdateMillis', 'demoRecord', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'name', 'barcode', 'partNumber', 'binLocation',
+                           'vendor', 'category', 'notes', 'quantityOnHand', 'minStockAlert',
+                           'purchaseCostCents', 'targetMarginOverrideBps', 'actualSellingPriceCents',
+                           'priceOverridden', 'lastCostUpdateMillis', 'demoRecord', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+                         isValidInventoryItem(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'barcode', 'partNumber', 'binLocation', 'vendor', 'category',
+                           'notes', 'quantityOnHand', 'minStockAlert', 'purchaseCostCents',
+                           'targetMarginOverrideBps', 'actualSellingPriceCents', 'priceOverridden',
+                           'lastCostUpdateMillis', 'demoRecord', 'updatedAt'
+                         ]);
+      }
+
+      // 3. Customer Accounts
+      match /customers/{customerId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(customerId);
+
+        allow create: if isOwner(userId) && isValidId(customerId) &&
+                         isValidCustomerAccount(incoming()) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'name', 'phone', 'address', 'taxProfile',
+                           'exemptionCertRef', 'notes', 'createdAtMillis', 'demoRecord', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'name', 'phone', 'address', 'taxProfile',
+                           'customTaxRateBps', 'exemptionCertRef', 'notes', 'createdAtMillis',
+                           'demoRecord', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) && isValidId(customerId) &&
+                         isValidCustomerAccount(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'phone', 'address', 'taxProfile', 'customTaxRateBps',
+                           'exemptionCertRef', 'notes', 'createdAtMillis', 'demoRecord', 'updatedAt'
+                         ]);
+      }
+
+      // 4. Job Invoices
+      match /invoices/{invoiceId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(invoiceId);
+
+        allow create: if isOwner(userId) && isValidId(invoiceId) &&
+                         isValidJobInvoice(incoming()) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'jobNumber', 'invoiceNumber', 'customerName',
+                           'customerPhone', 'customerAddress', 'equipmentMakeModel', 'serialNumber',
+                           'requestedWork', 'repairDescription', 'internalNotes', 'jobStatus',
+                           'invoiceState', 'paymentStatus', 'taxProfileType', 'taxProfileLabel',
+                           'taxExemptionCertRef', 'taxRateBps', 'subtotalCents', 'taxCents',
+                           'totalCents', 'totalCostCents', 'amountPaidCents', 'createdAtMillis',
+                           'demoRecord', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'jobNumber', 'invoiceNumber', 'customerAccountId',
+                           'customerName', 'customerPhone', 'customerAddress', 'equipmentMakeModel',
+                           'serialNumber', 'requestedWork', 'equipmentItemsJson', 'repairDescription', 'internalNotes',
+                           'jobStatus', 'invoiceState', 'paymentStatus', 'taxProfileType',
+                           'taxProfileLabel', 'taxExemptionCertRef', 'taxRateBps', 'subtotalCents',
+                           'taxCents', 'totalCents', 'totalCostCents', 'amountPaidCents',
+                           'finalizeTransactionId', 'createdAtMillis', 'finalizedAtMillis',
+                           'demoRecord', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) && isValidId(invoiceId) &&
+                         isValidJobInvoice(incoming()) &&
+                         existing().invoiceState != 'VOIDED' &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'jobNumber', 'invoiceNumber', 'customerAccountId', 'customerName',
+                           'customerPhone', 'customerAddress', 'equipmentMakeModel', 'serialNumber',
+                           'requestedWork', 'equipmentItemsJson', 'repairDescription', 'internalNotes', 'jobStatus',
+                           'invoiceState', 'paymentStatus', 'taxProfileType', 'taxProfileLabel',
+                           'taxExemptionCertRef', 'taxRateBps', 'subtotalCents', 'taxCents',
+                           'totalCents', 'totalCostCents', 'amountPaidCents', 'finalizeTransactionId',
+                           'createdAtMillis', 'finalizedAtMillis', 'demoRecord', 'updatedAt'
+                         ]);
+      }
+
+      // 5. Invoice Line Items
+      match /invoice_lines/{lineId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(lineId);
+
+        allow create: if isOwner(userId) && isValidId(lineId) &&
+                         isValidInvoiceLine(incoming()) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'invoiceId', 'lineType', 'description', 'partNumber',
+                           'quantity', 'unitPriceCents', 'unitCostSnapshotCents', 'taxable',
+                           'backorder', 'stockDeducted', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'invoiceId', 'lineType', 'inventoryItemId',
+                           'supplierReceiptId', 'description', 'partNumber', 'quantity',
+                           'unitPriceCents', 'unitCostSnapshotCents', 'taxable', 'backorder',
+                           'stockDeducted', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) && isValidId(lineId) &&
+                         isValidInvoiceLine(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'invoiceId', 'lineType', 'inventoryItemId', 'supplierReceiptId',
+                           'description', 'partNumber', 'quantity', 'unitPriceCents',
+                           'unitCostSnapshotCents', 'taxable', 'backorder', 'stockDeducted', 'updatedAt'
+                         ]);
+      }
+
+      // 6. Payments
+      match /payments/{paymentId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(paymentId);
+
+        allow create: if isOwner(userId) && isValidId(paymentId) &&
+                         isValidPayment(incoming()) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'invoiceId', 'transactionId', 'amountCents',
+                           'method', 'refund', 'voided', 'referenceNote', 'paymentDateMillis',
+                           'demoRecord', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'invoiceId', 'transactionId', 'amountCents',
+                           'method', 'refund', 'voided', 'referenceNote', 'paymentDateMillis',
+                           'demoRecord', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) && isValidId(paymentId) &&
+                         isValidPayment(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().transactionId == existing().transactionId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'voided', 'referenceNote', 'demoRecord', 'updatedAt'
+                         ]);
+      }
+
+      // 7. Operating Expenses
+      match /expenses/{expenseId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(expenseId);
+
+        allow create: if isOwner(userId) && isValidId(expenseId) &&
+                         isValidExpense(incoming()) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'expenseDateMillis', 'category',
+                           'amountCents', 'note', 'demoRecord', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'expenseDateMillis', 'category',
+                           'amountCents', 'note', 'demoRecord', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) && isValidId(expenseId) &&
+                         isValidExpense(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'expenseDateMillis', 'category', 'amountCents', 'note', 'demoRecord', 'updatedAt'
+                         ]);
+      }
+
+      // 8. Published Bookkeeper Reports (Weekly / Custom Tax & Cash Pull)
+      match /bookkeeper_reports/{reportId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(reportId);
+
+        allow create: if isOwner(userId) && isValidId(reportId) &&
+                         isValidBookkeeperReport(incoming()) &&
+                         incoming().keys().hasAll([
+                           'userId', 'periodLabel', 'dateRangeLabel', 'startMillis', 'endExclusiveMillis',
+                           'finalizedInvoiceCount', 'partsRevenueCents', 'laborRevenueCents', 'otherRevenueCents',
+                           'totalSalesRevenueCents', 'cogsCents', 'grossProfitCents', 'operatingExpensesCents',
+                           'netProfitLossCents', 'salesTaxDueCents', 'cashToPullCents', 'checksToDepositCents',
+                           'cardAndOtherCents', 'totalCollectedCents', 'unpaidReceivablesCents',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'periodLabel', 'dateRangeLabel', 'startMillis', 'endExclusiveMillis',
+                           'finalizedInvoiceCount', 'partsRevenueCents', 'laborRevenueCents', 'otherRevenueCents',
+                           'totalSalesRevenueCents', 'cogsCents', 'grossProfitCents', 'operatingExpensesCents',
+                           'netProfitLossCents', 'salesTaxDueCents', 'cashToPullCents', 'checksToDepositCents',
+                           'cardAndOtherCents', 'totalCollectedCents', 'unpaidReceivablesCents',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt);
+
+        allow update: if isOwner(userId) && isValidId(reportId) &&
+                         isValidBookkeeperReport(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'periodLabel', 'dateRangeLabel', 'startMillis', 'endExclusiveMillis',
+                           'finalizedInvoiceCount', 'partsRevenueCents', 'laborRevenueCents', 'otherRevenueCents',
+                           'totalSalesRevenueCents', 'cogsCents', 'grossProfitCents', 'operatingExpensesCents',
+                           'netProfitLossCents', 'salesTaxDueCents', 'cashToPullCents', 'checksToDepositCents',
+                           'cardAndOtherCents', 'totalCollectedCents', 'unpaidReceivablesCents', 'updatedAt'
+                         ]);
+      }
+    }
+  }
+}

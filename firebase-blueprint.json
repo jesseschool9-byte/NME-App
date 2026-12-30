@@ -1,0 +1,282 @@
+{
+  "entities": {
+    "SyncWorkspace": {
+      "title": "SyncWorkspace",
+      "description": "Shop workspace metadata and latest sync summary for desktop sync clients. Timestamps must be submitted with FieldValue.serverTimestamp().",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "businessName": { "type": "string", "description": "Configured shop display name" },
+        "businessPhone": { "type": "string", "description": "Shop contact phone" },
+        "businessEmail": { "type": "string", "description": "Shop contact email" },
+        "businessAddress": { "type": "string", "description": "Shop street address" },
+        "defaultSalesTaxBps": { "type": "integer", "description": "Default standard sales tax in basis points (e.g. 850 = 8.50%)" },
+        "defaultAgTaxBps": { "type": "integer", "description": "Default agricultural partial exempt rate in basis points (e.g. 350 = 3.50%)" },
+        "pricingMode": { "type": "string", "enum": ["TARGET_MARGIN", "TIERED_MARKUP"] },
+        "roundingStrategy": { "type": "string", "enum": ["EXACT_CENTS", "NEAREST_NICKEL", "ENDING_99"] },
+        "deviceLabel": { "type": "string", "description": "Originating device name" },
+        "inventoryCount": { "type": "integer" },
+        "customerCount": { "type": "integer" },
+        "invoiceCount": { "type": "integer" },
+        "paymentCount": { "type": "integer" },
+        "expenseCount": { "type": "integer" },
+        "lastSyncedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId", "businessName", "businessPhone", "businessEmail", "businessAddress",
+        "defaultSalesTaxBps", "defaultAgTaxBps", "pricingMode", "roundingStrategy",
+        "deviceLabel", "inventoryCount", "customerCount", "invoiceCount",
+        "paymentCount", "expenseCount", "lastSyncedAtMillis", "createdAt", "updatedAt"
+      ]
+    },
+    "SyncedInventoryItem": {
+      "title": "SyncedInventoryItem",
+      "description": "Synced shop inventory item record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "name": { "type": "string" },
+        "barcode": { "type": "string" },
+        "partNumber": { "type": "string" },
+        "binLocation": { "type": "string" },
+        "vendor": { "type": "string" },
+        "category": { "type": "string" },
+        "notes": { "type": "string" },
+        "quantityOnHand": { "type": "integer" },
+        "minStockAlert": { "type": "integer" },
+        "purchaseCostCents": { "type": "integer" },
+        "targetMarginOverrideBps": { "type": "integer" },
+        "actualSellingPriceCents": { "type": "integer" },
+        "priceOverridden": { "type": "boolean" },
+        "lastCostUpdateMillis": { "type": "integer" },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "localId", "name", "barcode", "partNumber", "binLocation",
+        "vendor", "category", "notes", "quantityOnHand", "minStockAlert",
+        "purchaseCostCents", "actualSellingPriceCents", "priceOverridden",
+        "lastCostUpdateMillis", "demoRecord", "createdAt", "updatedAt"
+      ]
+    },
+    "SyncedCustomerAccount": {
+      "title": "SyncedCustomerAccount",
+      "description": "Synced customer account with Tehama/Ag tax profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "taxProfile": { "type": "string", "enum": ["STANDARD", "AGRICULTURAL", "TAX_EXEMPT", "CUSTOM"] },
+        "customTaxRateBps": { "type": "integer" },
+        "exemptionCertRef": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAtMillis": { "type": "integer" },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "localId", "name", "phone", "address", "taxProfile",
+        "exemptionCertRef", "notes", "createdAtMillis", "demoRecord", "createdAt", "updatedAt"
+      ]
+    },
+    "SyncedJobInvoice": {
+      "title": "SyncedJobInvoice",
+      "description": "Synced repair job and invoice record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "jobNumber": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "customerAccountId": { "type": "integer" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "customerAddress": { "type": "string" },
+        "equipmentMakeModel": { "type": "string" },
+        "serialNumber": { "type": "string" },
+        "requestedWork": { "type": "string" },
+        "repairDescription": { "type": "string" },
+        "internalNotes": { "type": "string" },
+        "jobStatus": { "type": "string", "enum": ["OPEN", "COMPLETED"] },
+        "invoiceState": { "type": "string", "enum": ["DRAFT", "FINALIZED", "VOIDED"] },
+        "paymentStatus": { "type": "string", "enum": ["UNPAID", "PARTIAL", "PAID"] },
+        "taxProfileType": { "type": "string", "enum": ["STANDARD", "AGRICULTURAL", "TAX_EXEMPT", "CUSTOM"] },
+        "taxProfileLabel": { "type": "string" },
+        "taxExemptionCertRef": { "type": "string" },
+        "taxRateBps": { "type": "integer" },
+        "subtotalCents": { "type": "integer" },
+        "taxCents": { "type": "integer" },
+        "totalCents": { "type": "integer" },
+        "totalCostCents": { "type": "integer" },
+        "amountPaidCents": { "type": "integer" },
+        "finalizeTransactionId": { "type": "string" },
+        "createdAtMillis": { "type": "integer" },
+        "finalizedAtMillis": { "type": "integer" },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "localId", "jobNumber", "invoiceNumber", "customerName",
+        "customerPhone", "customerAddress", "equipmentMakeModel", "serialNumber",
+        "requestedWork", "repairDescription", "internalNotes", "jobStatus",
+        "invoiceState", "paymentStatus", "taxProfileType", "taxProfileLabel",
+        "taxExemptionCertRef", "taxRateBps", "subtotalCents", "taxCents",
+        "totalCents", "totalCostCents", "amountPaidCents", "createdAtMillis",
+        "demoRecord", "createdAt", "updatedAt"
+      ]
+    },
+    "SyncedInvoiceLine": {
+      "title": "SyncedInvoiceLine",
+      "description": "Synced invoice line item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "invoiceId": { "type": "integer" },
+        "lineType": { "type": "string", "enum": ["PART_STOCK", "PART_DIRECT_JOB", "LABOR", "SHOP_SUPPLIES", "FEE", "ADJUSTMENT_RETURN"] },
+        "inventoryItemId": { "type": "integer" },
+        "supplierReceiptId": { "type": "integer" },
+        "description": { "type": "string" },
+        "partNumber": { "type": "string" },
+        "quantity": { "type": "integer" },
+        "unitPriceCents": { "type": "integer" },
+        "unitCostSnapshotCents": { "type": "integer" },
+        "taxable": { "type": "boolean" },
+        "backorder": { "type": "boolean" },
+        "stockDeducted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "localId", "invoiceId", "lineType", "description", "partNumber",
+        "quantity", "unitPriceCents", "unitCostSnapshotCents", "taxable",
+        "backorder", "stockDeducted", "createdAt", "updatedAt"
+      ]
+    },
+    "SyncedPayment": {
+      "title": "SyncedPayment",
+      "description": "Synced customer payment or refund record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "invoiceId": { "type": "integer" },
+        "transactionId": { "type": "string" },
+        "amountCents": { "type": "integer" },
+        "method": { "type": "string", "enum": ["CASH", "CARD", "CHECK", "OTHER"] },
+        "refund": { "type": "boolean" },
+        "voided": { "type": "boolean" },
+        "referenceNote": { "type": "string" },
+        "paymentDateMillis": { "type": "integer" },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "localId", "invoiceId", "transactionId", "amountCents",
+        "method", "refund", "voided", "referenceNote", "paymentDateMillis",
+        "demoRecord", "createdAt", "updatedAt"
+      ]
+    },
+    "SyncedOperatingExpense": {
+      "title": "SyncedOperatingExpense",
+      "description": "Synced shop operating expense.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "expenseDateMillis": { "type": "integer" },
+        "category": { "type": "string", "enum": ["WAGES", "RENT", "UTILITIES", "INSURANCE", "SHOP_SUPPLIES", "OTHER"] },
+        "amountCents": { "type": "integer" },
+        "note": { "type": "string" },
+        "demoRecord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "localId", "expenseDateMillis", "category",
+        "amountCents", "note", "demoRecord", "createdAt", "updatedAt"
+      ]
+    },
+    "BookkeeperReportSnapshot": {
+      "title": "BookkeeperReportSnapshot",
+      "description": "Published weekly or custom-range sales, tax due, and bookkeeper cash pull snapshot for desktop access.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "periodLabel": { "type": "string" },
+        "dateRangeLabel": { "type": "string" },
+        "startMillis": { "type": "integer" },
+        "endExclusiveMillis": { "type": "integer" },
+        "finalizedInvoiceCount": { "type": "integer" },
+        "partsRevenueCents": { "type": "integer" },
+        "laborRevenueCents": { "type": "integer" },
+        "otherRevenueCents": { "type": "integer" },
+        "totalSalesRevenueCents": { "type": "integer" },
+        "cogsCents": { "type": "integer" },
+        "grossProfitCents": { "type": "integer" },
+        "operatingExpensesCents": { "type": "integer" },
+        "netProfitLossCents": { "type": "integer" },
+        "salesTaxDueCents": { "type": "integer" },
+        "cashToPullCents": { "type": "integer" },
+        "checksToDepositCents": { "type": "integer" },
+        "cardAndOtherCents": { "type": "integer" },
+        "totalCollectedCents": { "type": "integer" },
+        "unpaidReceivablesCents": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "periodLabel", "dateRangeLabel", "startMillis", "endExclusiveMillis",
+        "finalizedInvoiceCount", "partsRevenueCents", "laborRevenueCents", "otherRevenueCents",
+        "totalSalesRevenueCents", "cogsCents", "grossProfitCents", "operatingExpensesCents",
+        "netProfitLossCents", "salesTaxDueCents", "cashToPullCents", "checksToDepositCents",
+        "cardAndOtherCents", "totalCollectedCents", "unpaidReceivablesCents",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/sync_meta/{docId}": {
+      "schema": { "$ref": "#/entities/SyncWorkspace" },
+      "description": "Shop workspace metadata and latest desktop sync status"
+    },
+    "/users/{userId}/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/SyncedInventoryItem" },
+      "description": "Synced inventory catalog items"
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/SyncedCustomerAccount" },
+      "description": "Synced customer accounts and tax profiles"
+    },
+    "/users/{userId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/SyncedJobInvoice" },
+      "description": "Synced repair jobs and invoices"
+    },
+    "/users/{userId}/invoice_lines/{lineId}": {
+      "schema": { "$ref": "#/entities/SyncedInvoiceLine" },
+      "description": "Synced invoice line items"
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/SyncedPayment" },
+      "description": "Synced payments and refunds"
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/SyncedOperatingExpense" },
+      "description": "Synced operating expenses"
+    },
+    "/users/{userId}/bookkeeper_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/BookkeeperReportSnapshot" },
+      "description": "Published weekly or custom-range sales, tax due, and bookkeeper cash pull reports"
+    }
+  }
+}
